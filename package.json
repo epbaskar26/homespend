@@ -1,0 +1,23 @@
+{
+  "name": "homespend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "HomeSpend: home expenses, budgets, bill scanning and price comparison. Web app on Vercel, Android app via Capacitor.",
+  "license": "UNLICENSED",
+  "scripts": {
+    "build:web": "node scripts/build-web.mjs",
+    "build:www": "node scripts/build-www.mjs",
+    "android:init": "npm run build:www && npx cap add android && node scripts/prepare-android.mjs && npx cap sync android",
+    "android:sync": "npm run build:www && npx cap sync android",
+    "android:apk": "npm run android:sync && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.5.2",
+    "@capacitor/cli": "^8.5.2",
+    "@capacitor/core": "^8.5.2",
+    "@fontsource/inter": "^5.3.0",
+    "@fontsource/jetbrains-mono": "^5.3.0",
+    "@fontsource/onest": "^5.3.2"
+  }
+}

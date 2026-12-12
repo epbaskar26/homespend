@@ -1,0 +1,101 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      VERSION_CODE: ${{ github.run_number }}
+      VERSION_NAME: 1.0.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Check signing secrets
+        env:
+          KS: ${{ secrets.HS_KEYSTORE_BASE64 }}
+          KSP: ${{ secrets.HS_KEYSTORE_PASSWORD }}
+          KA: ${{ secrets.HS_KEY_ALIAS }}
+          KP: ${{ secrets.HS_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KS" ] || [ -z "$KSP" ] || [ -z "$KA" ] || [ -z "$KP" ]; then
+            echo "::error::Signing secrets are missing. Add HS_KEYSTORE_BASE64, HS_KEYSTORE_PASSWORD, HS_KEY_ALIAS and HS_KEY_PASSWORD under Settings > Secrets and variables > Actions. See README, 'Signing key'."
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build offline web bundle
+        run: npm run build:www
+
+      - name: Generate Android project
+        run: |
+          npx cap add android
+          node scripts/prepare-android.mjs
+          npx cap sync android
+
+      - name: Build signed release APK
+        working-directory: android
+        env:
+          HS_KEYSTORE: ${{ runner.temp }}/homespend-release.jks
+          HS_KEYSTORE_PASSWORD: ${{ secrets.HS_KEYSTORE_PASSWORD }}
+          HS_KEY_ALIAS: ${{ secrets.HS_KEY_ALIAS }}
+          HS_KEY_PASSWORD: ${{ secrets.HS_KEY_PASSWORD }}
+        run: |
+          echo "${{ secrets.HS_KEYSTORE_BASE64 }}" | base64 -d > "$HS_KEYSTORE"
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          rm -f "$HS_KEYSTORE"
+          cp app/build/outputs/apk/release/app-release.apk ../HomeSpend.apk
+
+      - name: Verify signature and write checksum
+        run: |
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+          "$APKSIGNER" verify --print-certs HomeSpend.apk | tee signer.txt
+          CERT=$(grep -m1 "SHA-256 digest" signer.txt | awk -F': ' '{print $2}')
+          sha256sum HomeSpend.apk > HomeSpend.apk.sha256
+          echo "APK_SHA256=$(cut -d' ' -f1 HomeSpend.apk.sha256)" >> "$GITHUB_ENV"
+          echo "CERT_SHA256=$CERT" >> "$GITHUB_ENV"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v5
+        with:
+          name: HomeSpend-apk
+          path: |
+            HomeSpend.apk
+            HomeSpend.apk.sha256
+          retention-days: 30
+
+      - name: Publish release (used by the download page)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: HomeSpend 1.0.${{ github.run_number }}
+          body: |
+            Android release build from commit ${{ github.sha }}.
+
+            APK SHA-256: `${{ env.APK_SHA256 }}`
+            Signing certificate SHA-256: `${{ env.CERT_SHA256 }}`
+
+            The signing certificate stays the same for every release. If it ever changes, do not install the APK.
+          files: |
+            HomeSpend.apk
+            HomeSpend.apk.sha256
+          make_latest: true

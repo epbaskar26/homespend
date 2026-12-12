@@ -1,0 +1,6 @@
+{
+  "appId": "app.homespend.expenses",
+  "appName": "HomeSpend",
+  "webDir": "www",
+  "android": { "backgroundColor": "#F6F8FA" }
+}
