@@ -5,6 +5,7 @@ phone camera, and compare what the same item costs at different shops. Same look
 
 - Web app: hosted on Vercel from this repository (`index.html`, plus `api/scan.js` for bill scanning).
 - Android app: built by GitHub Actions on every push to `main` and published to Releases. `/download` links to it.
+- iPhone: installed from Safari (Share > Add to Home Screen) as a full-screen app. No App Store or Mac needed.
 - Data: the Tudo Supabase project, in separate `hs_` tables and a separate `hs-bills` storage bucket.
 
 ## Features
@@ -76,6 +77,15 @@ phone camera, and compare what the same item costs at different shops. Same look
 4. She signs in to HomeSpend, chooses **Join household**, enters the code. You both now see and edit the same data.
 
 Her account can also open Tudo, where it starts empty and separate from yours.
+
+## iPhone
+
+The web app installs on an iPhone like an app: open the HomeSpend site in Safari, tap Share, then Add to Home
+Screen. It gets its own icon, opens full screen, uses the camera for bill scans, and updates whenever the site is
+deployed. On an iPhone the app also shows an "Install" banner on Overview and in Settings with these steps.
+
+A native App Store / TestFlight build is possible later (Capacitor iOS), but it needs a paid Apple Developer
+Program membership and a Mac or a macOS build server for signing. A free Apple ID build expires after 7 days.
 
 ## Building the Android app locally
 

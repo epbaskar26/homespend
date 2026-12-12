@@ -17,6 +17,7 @@ for (const [pkg, fam, ws] of fonts) for (const w of ws) {
 writeFileSync('www/fonts.css', css);
 let html = readFileSync('index.html', 'utf8');
 html = html.replace(/<link rel="preconnect"[^>]*>\s*/g, '');
+html = html.replace(/<!--pwa-->[\s\S]*?<!--\/pwa-->\n/, '');
 if (!/<link href="https:\/\/fonts\.googleapis\.com[^>]*>/.test(html)) throw new Error('Font link not found');
 html = html.replace(/<link href="https:\/\/fonts\.googleapis\.com[^>]*>/, '<link href="fonts.css" rel="stylesheet">');
 const sb = cfg.supabaseUrl ? ' ' + cfg.supabaseUrl + ' ' + cfg.supabaseUrl.replace('https://', 'wss://') : '';

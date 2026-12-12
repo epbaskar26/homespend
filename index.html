@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>HomeSpend</title>
 <meta name="theme-color" content="#2740CB">
+<!--pwa-->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="HomeSpend">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<!--/pwa-->
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%232740CB%27/%3E%3Cpath d=%27M20 14h24v36l-4-3-4 3-4-3-4 3-4-3-4 3z%27 fill=%27white%27/%3E%3Cpath d=%27M26 24h12M26 31h12M26 38h7%27 stroke=%27%232740CB%27 stroke-width=%273.5%27 stroke-linecap=%27round%27/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -532,6 +540,7 @@ function renderOverview(m) {
       <div class="stat4"><span>vs ${esc(monthShort(prev))}</span><b class="${diff == null ? '' : diff > 0 ? 'up' : 'down'}">${diff == null ? '—' : (diff > 0 ? '+' : '') + Math.round(diff) + '%'}</b><i>${rs(pspent)} last month</i></div>
       <div class="stat4"><span>Daily average</span><b>${rs(spent / daysSoFar(mo))}</b><i>over ${daysSoFar(mo)} day${daysSoFar(mo) === 1 ? '' : 's'}</i></div>
     </div>
+    ${IOS && !STANDALONE && !window.Capacitor && !LOOK.hideInstall ? `<div class="banner"><span class="grow"><b>Install HomeSpend on this iPhone</b> to open it from the home screen, full screen.</span><button class="btn sm" data-act="install">How to install</button><button class="btn ghost sm" data-act="hideinstall">Not now</button></div>` : ''}
     ${alerts.map(c => { const s = tot.get(c.id) || 0, lv = level(s, c.budget); return `<div class="banner ${lv}"><span class="grow"><b>${esc(c.icon || '')} ${esc(c.name)}</b> ${lv === 'bad' ? `is over budget by ${rs(s - c.budget)}` : `has used ${Math.round(s / c.budget * 100)}% of its budget`} (${rs(s)} of ${rs(c.budget)}).</span><button class="btn ghost sm" data-act="catfilter" data-id="${c.id}">See expenses</button></div>`; }).join('')}
     <div class="grid2">
       <div class="card"><h2><span class="grow">By category</span><button class="btn ghost sm" data-act="cats">Categories & budgets</button></h2>
@@ -1001,7 +1010,7 @@ function settingsPop(anchor) {
       <div class="mlabel">Accent color</div><div class="swatches"><button data-acc="" class="${!cur ? 'on' : ''}" aria-label="Default accent" style="background:conic-gradient(#2740CB 0 50%,#22D3EE 0)"></button>${ACCENTS.slice(1).map(c => `<button style="background:${c}" data-acc="${c}" class="${cur === c ? 'on' : ''}" aria-label="Accent ${c}"></button>`).join('')}<input type="color" id="acccustom" value="${cur || '#2740CB'}" aria-label="Pick any accent color" title="Pick any color" style="width:28px;height:28px;border:0;padding:0;background:none;cursor:pointer"></div>
       <div class="mlabel">Font</div>${[['inter', 'Inter'], ['onest', 'Onest'], ['system', 'System default']].map(([k, n]) => `<button data-font="${k}">${f === k ? '✓ ' : ''}${n}</button>`).join('')}
       <div class="mlabel">Theme</div>${[['auto', 'Match system'], ['light', 'Light'], ['dark', 'Dark']].map(([k, n]) => `<button data-th="${k}">${th === k ? '✓ ' : ''}${n}</button>`).join('')}
-      <div class="mlabel">Account</div><button data-s="name">Change my display name</button><button data-s="refresh">Refresh data</button>${CFG.android && !window.Capacitor ? '<button data-s="android">Get the Android app</button>' : ''}<button data-s="signout">Sign out</button>`;
+      <div class="mlabel">Account</div><button data-s="name">Change my display name</button><button data-s="refresh">Refresh data</button>${!window.Capacitor && !STANDALONE ? '<button data-s="install">' + (IOS ? 'Install on this iPhone' : 'Install the app') + '</button>' : ''}${CFG.android && !window.Capacitor && !IOS ? '<button data-s="android">Get the Android app</button>' : ''}<button data-s="signout">Sign out</button>`;
   };
   draw();
   const r = anchor.getBoundingClientRect();
@@ -1019,6 +1028,7 @@ function settingsPop(anchor) {
       if (k === 'cats') return catsModal();
       if (k === 'refresh') return refresh();
       if (k === 'android') { location.href = 'download'; return; }
+      if (k === 'install') return installHelp();
       if (k === 'signout') { await SB.client.auth.signOut(); location.reload(); return; }
       if (k === 'name') return formModal('Display name', `<label class="mf"><span>Name shown to your household</span><input id="fname" value="${esc(D.me?.display_name || '')}" maxlength="60"></label>`, 'Save', async () => {
         const v = $('#fname').value.trim(); if (!v) return 'Enter a name.';
@@ -1031,6 +1041,22 @@ function settingsPop(anchor) {
   el.addEventListener('input', e => { if (e.target.id === 'acccustom') { LOOK.accent = e.target.value; applyTheme(); saveLook(); } });
   setTimeout(() => document.addEventListener('click', function h(ev) { if (!el.contains(ev.target)) { el.remove(); document.removeEventListener('click', h); } }), 0);
 }
+
+/* ---------- install on iPhone / as an app ---------- */
+const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const STANDALONE = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
+function installHelp() {
+  if (installEvt) { installEvt.prompt(); installEvt = null; return; }
+  const share = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M6 11H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-1"/></svg>';
+  const body = IOS
+    ? `<ol class="tips" style="font-size:13.5px;line-height:1.8;margin:0 0 6px"><li>Open this page in <b>Safari</b> (not Chrome or another browser).</li><li>Tap the Share button ${share} at the bottom of the screen.</li><li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open HomeSpend from the home screen and sign in once.</li></ol><p class="muted" style="font-size:12.5px;margin:8px 0 0">It opens full screen like any other app, and Scan bill uses the iPhone camera. Updates arrive on their own.</p>`
+    : `<p style="margin:0 0 8px">In Chrome or Edge, open the browser menu and choose <b>Install app</b> or <b>Add to Home screen</b>.</p><p class="muted" style="font-size:12.5px;margin:0">On Android you can also install the full app from Settings &gt; Get the Android app.</p>`;
+  formModal(IOS ? 'Install on iPhone' : 'Install the app', body, 'Done', async () => {});
+  $('#layer .modal [data-act="close"]')?.remove();
+}
+if ('serviceWorker' in navigator && !window.Capacitor && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 /* ---------- events ---------- */
 document.addEventListener('click', e => {
@@ -1059,6 +1085,8 @@ document.addEventListener('click', e => {
   else if (a === 'mergeitem') mergeItem();
   else if (a === 'multi') { V.multi = !V.multi; renderMain(); }
   else if (a === 'settings') { e.stopPropagation(); settingsPop(t); }
+  else if (a === 'install') installHelp();
+  else if (a === 'hideinstall') { LOOK.hideInstall = true; saveLook(); renderMain(); }
   else if (a === 'themeflip') { LOOK.theme = isDark() ? 'light' : 'dark'; saveLook(); applyTheme(); renderRail(); }
 });
 $('#scrim').addEventListener('click', () => { if ($('#layer .sheet')) return; E = null; closeLayers(); });
