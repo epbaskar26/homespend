@@ -131,8 +131,8 @@ body.mini .snav button.on:before{left:-12px}
 .iconbtn:hover{background:var(--hover)}
 .body{overflow-y:auto;flex:1;padding:4px 28px 40px}
 .wrap{max-width:1480px}
-.btn{background:var(--btn);color:var(--btnInk);padding:9px 16px;border-radius:11px;font-weight:600;font-size:13.5px;display:inline-flex;align-items:center;justify-content:center;gap:7px}
-.btn:hover{opacity:.88}
+.btn{background:var(--accent);color:var(--accentInk);padding:9px 16px;border-radius:11px;font-weight:600;font-size:13.5px;display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.btn:hover{filter:brightness(.95)}
 .btn:disabled{opacity:.5;cursor:not-allowed}
 .btn.ghost{background:var(--panel);color:var(--ink);border:1px solid var(--line)}
 .btn.ghost:hover{background:var(--hover);opacity:1}
@@ -403,7 +403,7 @@ body.gated #side,body.gated #topnav,body.gated #main{display:none!important}
 .gfield input{width:100%;height:44px;border:1px solid var(--line);border-radius:11px;padding:0 12px;background:var(--panel);outline:none;font-size:14px}
 .gfield input:focus{border-color:var(--ink3);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 35%,transparent)}
 .gfield input.code6{font:600 18px/1 var(--mono);letter-spacing:.3em;text-align:center}
-.gbtn{width:100%;height:44px;border-radius:11px;background:var(--btn);color:var(--btnInk);font-weight:600;font-size:14px;margin-top:8px}
+.gbtn{width:100%;height:44px;border-radius:11px;background:var(--accent);color:var(--accentInk);font-weight:600;font-size:14px;margin-top:8px}
 .gbtn:hover{opacity:.88}
 .gbtn:disabled{opacity:.5;cursor:not-allowed}
 .gbtn.ghost{background:var(--panel);color:var(--ink);border:1px solid var(--line)}
@@ -436,7 +436,7 @@ body.gated #side,body.gated #topnav,body.gated #main{display:none!important}
   .kpill{width:auto;flex:1;height:40px}
   .tbtn,.cta,.uchip{height:40px}
   .tbtn{width:40px}
-  .cta{width:40px;padding:0;justify-content:center;background:var(--btn);color:var(--btnInk)}
+  .cta{width:40px;padding:0;justify-content:center;background:var(--accent);color:var(--accentInk)}
   .tn-tabs{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:41;background:var(--panel);border-top:1px solid var(--line);justify-content:space-around;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
   .tn-tabs button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 10px;border-radius:12px;font-size:10.5px;font-weight:600;color:var(--ink3)}
   .tn-tabs button svg{width:20px;height:20px}
