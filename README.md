@@ -1,7 +1,7 @@
 # HomeSpend
 
 Home expenses for the household: record and categorise every expense, set monthly budgets, scan bills with the
-phone camera, and compare what the same item costs at different shops. Same look as Tudo.
+phone camera, and compare what the same item costs at different shops. Dashboard look: white cards on a soft grey canvas, lime / yellow / orange striped charts, left sidebar.
 
 - Web app: hosted on Vercel from this repository (`index.html`, plus `api/scan.js` for bill scanning).
 - Android app: built by GitHub Actions on every push to `main` and published to Releases. `/download` links to it.
@@ -12,7 +12,7 @@ phone camera, and compare what the same item costs at different shops. Same look
 
 | Tab | What it does |
 |---|---|
-| Overview | Month total, spend per category, budget bars (amber at 80%, red when over), last 6 months, this month vs last month |
+| Dashboard | Month spend with a 7-day / weekly / 6-month stacked chart, budget left, daily average, monthly budget bar, a saving tip, spending by category, budget health gauge, per-category budget tracker, household card with quick actions, recent expenses |
 | Expenses | Every bill grouped by day, filter by category, search, CSV download, edit or delete |
 | Scan bill | Photo, screenshot or PDF invoice. The items, pack sizes, amounts and categories are read and shown for checking before saving |
 | Prices | Each item's price per kg, litre or piece at every shop where it was bought, cheapest first, with purchase history |

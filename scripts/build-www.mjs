@@ -8,7 +8,7 @@ mkdirSync('www/lib', { recursive: true }); mkdirSync('www/fonts', { recursive: t
 for (const [name, src] of Object.entries(VENDOR)) copyFileSync(src, 'www/lib/' + name);
 const nm = p => 'node_modules/' + p;
 let css = '';
-const fonts = [['inter', 'Inter', [400, 500, 600, 700, 800]], ['jetbrains-mono', 'JetBrains Mono', [400, 500, 600]], ['onest', 'Onest', [400, 500, 600, 700]]];
+const fonts = [['plus-jakarta-sans', 'Plus Jakarta Sans', [400, 500, 600, 700, 800]], ['inter', 'Inter', [400, 500, 600, 700, 800]], ['jetbrains-mono', 'JetBrains Mono', [400, 500, 600]], ['onest', 'Onest', [400, 500, 600, 700]]];
 for (const [pkg, fam, ws] of fonts) for (const w of ws) {
   const f = `${pkg}-latin-${w}-normal.woff2`;
   copyFileSync(nm(`@fontsource/${pkg}/files/` + f), 'www/fonts/' + f);

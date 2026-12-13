@@ -191,16 +191,16 @@ begin
     values (left(coalesce(nullif(trim(hname), ''), 'Home'), 60), public.hs_new_code(), auth.uid()) returning id into hid;
   insert into public.hs_members (household_id, user_id, role, display_name) values (hid, auth.uid(), 'owner', left(nullif(trim(me), ''), 60));
   insert into public.hs_categories (household_id, name, icon, color, sort) values
-    (hid, 'Groceries', '🛒', '#2740CB', 1),
-    (hid, 'Vegetables & Fruits', '🥦', '#018102', 2),
-    (hid, 'Milk & Dairy', '🥛', '#13A8B1', 3),
-    (hid, 'Baby care', '🍼', '#C80B92', 4),
-    (hid, 'Household & Cleaning', '🧽', '#843CF3', 5),
-    (hid, 'Utilities', '💡', '#D8B220', 6),
-    (hid, 'Rent', '🏠', '#D75054', 7),
-    (hid, 'Food delivery', '🍱', '#FBA21B', 8),
-    (hid, 'Medical', '💊', '#5AAE48', 9),
-    (hid, 'Others', '📦', '#6B7280', 10);
+    (hid, 'Groceries', '🛒', '#8BC34A', 1),
+    (hid, 'Vegetables & Fruits', '🥦', '#5E9E2F', 2),
+    (hid, 'Milk & Dairy', '🥛', '#F2DC4B', 3),
+    (hid, 'Baby care', '🍼', '#F7A85A', 4),
+    (hid, 'Household & Cleaning', '🧽', '#C5E384', 5),
+    (hid, 'Utilities', '💡', '#E9B949', 6),
+    (hid, 'Rent', '🏠', '#E07A4F', 7),
+    (hid, 'Food delivery', '🍱', '#FBCB8F', 8),
+    (hid, 'Medical', '💊', '#7FB8A6', 9),
+    (hid, 'Others', '📦', '#C4C8CE', 10);
   return hid;
 end $$;
 
