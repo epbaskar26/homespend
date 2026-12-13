@@ -208,6 +208,13 @@ body.mini .snav button.on:before{left:-12px}
 .chart .ghost{border-radius:7px;background:var(--g3)}
 .chart .xl{position:absolute;bottom:-26px;left:0;right:0;text-align:center;font-size:12px;color:var(--ink3);white-space:nowrap}
 .chart .col.on .xl{color:var(--ink);font-weight:600}
+.chartbd{margin-top:40px;border-top:1px solid var(--line);padding-top:12px}
+.bdh{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--ink3);margin-bottom:6px}
+.bdh b{color:var(--ink);font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+.bdl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}
+.bdr{display:flex;align-items:center;gap:8px;font-size:13px;padding:4px 0;color:var(--ink2);min-width:0}
+.bdr span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bdr b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
 .tip{position:absolute;z-index:3;background:var(--panel);border-radius:12px;box-shadow:var(--shadow);padding:9px 12px;font-size:12px;min-width:150px;max-width:220px;pointer-events:none}
 .tip .tt{color:var(--ink3);font-size:11.5px;margin-bottom:4px}
 .tip div.r{display:flex;align-items:center;gap:7px;line-height:1.7}
@@ -496,6 +503,7 @@ body.gated #side,body.gated #topnav,body.gated #main{display:none!important}
   .hctl{justify-content:flex-start}
   .legend{justify-content:flex-start}
   .chart{height:190px;margin-left:38px}
+  .bdl{grid-template-columns:minmax(0,1fr)}
   .hcards{margin-right:-16px}
   .sheet{inset:0;transform:none;width:auto;border-radius:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
   .mrow3{grid-template-columns:1fr 1fr}
@@ -787,20 +795,12 @@ function chartHTML() {
   }).join('');
   const b = bs[hl], x = (hl + 0.5) / bs.length * 100;
   const h = Math.min(100, b.total / top * 100);
-  const tip = `<div class="tip" data-x="${x.toFixed(3)}" style="left:0;visibility:hidden;top:${Math.min(40, Math.max(0, 100 - h)).toFixed(1)}%"><div class="tt">${esc(b.title)}</div>${series.map((s, j) => b.vals[j] ? `<div class="r"><i class="sq" style="background:${s.color}"></i><span>${esc(s.name)}</span><b>${rs(b.vals[j])}</b></div>` : '').join('') || '<div class="r"><span class="muted">No spending</span></div>'}${b.total ? `<div class="r tot"><span>Total</span><b>${rs(b.total)}</b></div>` : ''}</div>`;
-  return { html: `${grid}<div class="cols">${cols}</div>${tip}`, series };
+  const rows = series.map((sr, j) => ({ sr, v: b.vals[j] })).filter(r => r.v >= 0.5);
+  const bd = `<div class="bdh"><span>${esc(b.title)}</span><b>${rs(b.total)}</b></div>${rows.length ? `<div class="bdl">${rows.map(r => `<div class="bdr"><i class="sq" style="background:${r.sr.color}"></i><span>${esc(r.sr.name)}</span><b>${rs(r.v)}</b></div>`).join('')}</div>` : `<div class="muted" style="font-size:12.5px">No spending in this ${V.range === '6m' ? 'month' : V.range === 'month' ? 'week' : 'day'}.</div>`}`;
+  return { html: `${grid}<div class="cols">${cols}</div>`, series, bd };
 }
-function drawChart() { const c = $('#chart'); if (c) { c.innerHTML = chartHTML().html; placeTip(); } }
-function placeTip() {
-  const c = $('#chart'), t = c && c.querySelector('.tip'); if (!t) return;
-  const W = c.clientWidth, tw = t.offsetWidth, cx = W * (+t.dataset.x) / 100, gap = 28;
-  let left;
-  if (cx + gap + tw <= W) left = cx + gap;
-  else if (cx - gap - tw >= 0) left = cx - gap - tw;
-  else { left = Math.max(0, Math.min(W - tw, cx - tw / 2)); t.style.top = '0'; }
-  t.style.left = left + 'px'; t.style.visibility = 'visible';
-}
-window.addEventListener('resize', () => placeTip());
+function drawChart() { const c = $('#chart'); if (!c) return; const ch = chartHTML(); c.innerHTML = ch.html; const d = $('#chartbd'); if (d) d.innerHTML = ch.bd; }
+
 function tipInsight() {
   let best = null;
   for (const it of D.items) {
@@ -880,7 +880,7 @@ function renderOverview(m) {
             <div class="ch"><div class="ct"><div class="big">${rs(spent)}</div><div class="cs">Spent in ${esc(monthName(mo))}</div><div style="margin-top:6px">${deltaHTML(spent, prevSame, cur ? 'the same days last month' : 'last month')}</div></div>
               <div><div class="hctl">${monthNav()}<select class="chip" id="range" aria-label="Chart period"><option value="7d" ${V.range === '7d' ? 'selected' : ''}>7d</option><option value="month" ${V.range === 'month' ? 'selected' : ''}>Weeks</option><option value="6m" ${V.range === '6m' ? 'selected' : ''}>6 months</option></select></div>
               <div class="legend">${ch.series.map(s => `<span><i class="sq" style="background:${s.color}"></i>${esc(s.name)}</span>`).join('')}</div></div></div>
-            <div class="chart" id="chart">${ch.html}</div><div style="height:30px"></div>
+            <div class="chart" id="chart">${ch.html}</div><div class="chartbd" id="chartbd">${ch.bd}</div>
           </div>
           <div class="hs">
             <div><div class="lab">${budgetSum && spent > budgetSum ? 'Over budget' : 'Budget left'}</div><div class="val ${budgetSum && spent > budgetSum ? 'up' : ''}">${budgetSum ? rs(Math.abs(budgetSum - spent)) : '—'}</div>${budgetSum ? `<span class="delta">of ${rs(budgetSum)} this month</span>` : '<button class="link" data-act="cats">Set budgets</button>'}</div>
@@ -934,7 +934,6 @@ function renderOverview(m) {
         </div>
       </div>
     </div></div></div>`;
-  placeTip();
 }
 function daysSoFar(m) { const t = today(); if (m === t.slice(0, 7)) return +t.slice(8); return lastDay(m); }
 
