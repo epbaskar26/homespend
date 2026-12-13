@@ -129,7 +129,7 @@ body.mini .snav button.on:before{left:-12px}
 .hbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .iconbtn{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:var(--ink2)}
 .iconbtn:hover{background:var(--hover)}
-.body{overflow-y:auto;flex:1;padding:4px 28px 40px}
+.body{overflow-y:auto;overflow-x:hidden;flex:1;padding:4px 28px 40px}
 .wrap{max-width:1480px}
 .btn{background:var(--accent);color:var(--accentInk);padding:9px 16px;border-radius:11px;font-weight:600;font-size:13.5px;display:inline-flex;align-items:center;justify-content:center;gap:7px}
 .btn:hover{filter:brightness(.95)}
@@ -208,7 +208,7 @@ body.mini .snav button.on:before{left:-12px}
 .chart .ghost{border-radius:7px;background:var(--g3)}
 .chart .xl{position:absolute;bottom:-26px;left:0;right:0;text-align:center;font-size:12px;color:var(--ink3);white-space:nowrap}
 .chart .col.on .xl{color:var(--ink);font-weight:600}
-.tip{position:absolute;z-index:3;background:var(--panel);border-radius:12px;box-shadow:var(--shadow);padding:9px 12px;font-size:12px;min-width:170px;pointer-events:none}
+.tip{position:absolute;z-index:3;background:var(--panel);border-radius:12px;box-shadow:var(--shadow);padding:9px 12px;font-size:12px;min-width:150px;max-width:220px;pointer-events:none}
 .tip .tt{color:var(--ink3);font-size:11.5px;margin-bottom:4px}
 .tip div.r{display:flex;align-items:center;gap:7px;line-height:1.7}
 .tip div.r span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px}
@@ -291,7 +291,34 @@ body.mini .snav button.on:before{left:-12px}
 .bill .bt{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bill .meta{display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:2px;font-size:12px;color:var(--ink3);align-items:center}
 .bill .amt{font-weight:700;font-size:14.5px}
-.bill .ph{color:var(--ink3);display:inline-flex}
+.bill .ph{color:var(--ink3);display:inline-flex;flex:none}
+.bill .meta{flex-wrap:nowrap;overflow:hidden;white-space:nowrap}
+.bill .meta .mt{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.bill .ed{flex:none;color:var(--ink3);margin-right:-6px}
+.bill .ed:hover{color:var(--ink);background:var(--soft)}
+.bill .ed svg{width:16px;height:16px}
+.vsum{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:8px}
+.vsum .cs{font-size:12.5px;color:var(--ink3);margin-top:4px}
+.vnote{margin:4px 0 10px;font-size:13px;color:var(--ink2)}
+.vlist{border-top:1px solid var(--line);margin-top:10px}
+.vrow{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.vrow .tile{width:34px;height:34px;border-radius:10px;font-size:16px}
+.vrow .vm{flex:1;min-width:0}
+.vrow .vm b{display:block;font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vrow .vm span{display:block;font-size:12px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vrow .va{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+#vphoto .photo{margin-top:14px}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid var(--line)}
+.card h2+.srow{border-top:0}
+.srow.click{cursor:pointer;border-radius:8px}
+.srow.click:hover{background:var(--hover)}
+.srow .s1{min-width:0;flex:1}
+.srow .s1 b{font-weight:600}
+.srow .s1 span:not(.pill){display:block;font-size:12px;color:var(--ink3);margin-top:1px}
+.srow .s2{text-align:right;flex:none}
+.srow .s2 b{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.srow .s2 b.best{color:var(--good)}
+.srow .s2 span{display:block;font-size:12px;color:var(--ink3);white-space:nowrap}
 
 /* sheet: bill editor */
 .scrim{position:fixed;inset:0;background:rgba(14,16,19,.38);z-index:40;display:none}
@@ -413,6 +440,7 @@ body.gated #side,body.gated #topnav,body.gated #main{display:none!important}
 .gor:before,.gor:after{content:"";flex:1;height:1px;background:var(--line)}
 .gfoot{margin-top:18px;padding-top:14px;border-top:1px solid var(--line);font-size:11.5px;color:var(--ink3)}
 
+@media (max-width:1100px){ .grid2{grid-template-columns:minmax(0,1fr)} }
 @media (max-width:1400px){ .dash{grid-template-columns:minmax(0,1fr)} .dr{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start} .kpill kbd{display:none} }
 @media (max-width:1180px){
   body{--sidew:76px}
@@ -707,7 +735,7 @@ const catOf = id => X.cat.get(id) || { id: '', name: 'No category', icon: '❔',
 const ARROW_UP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l6-6 4 4 7-7"/><path d="M14 8h7v7"/></svg>';
 const ARROW_DN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l6 6 4-4 7 7"/><path d="M14 16h7V9"/></svg>';
 function deltaHTML(now, before, words) {
-  if (!before) return `<span class="delta">${words}</span>`;
+  if (!before) return '';
   const p = (now - before) / before * 100;
   return `<span class="delta ${p > 0 ? 'bad' : 'good'}">${p > 0 ? ARROW_UP : ARROW_DN}<b>${Math.abs(p).toFixed(1)}%</b> ${p > 0 ? 'more than' : 'less than'} ${words}</span>`;
 }
@@ -757,12 +785,22 @@ function chartHTML() {
     const segs = b.vals.map((v, j) => v > 0 ? `<i class="seg${on ? ' hx' : ''}" style="height:calc(${(v / top * 100).toFixed(2)}% - 3px);background-color:${on ? series[j].color : `var(--g${j + 1})`}"></i>` : '').join('');
     return `<div class="col${on ? ' on' : ''}" data-hl="${i}" role="button" tabindex="0" aria-label="${esc(b.title)}: ${rs(b.total)}"><div class="stack2">${b.total ? segs : '<i class="ghost" style="height:6%"></i>'}</div><span class="xl">${esc(b.label)}</span></div>`;
   }).join('');
-  const b = bs[hl], x = (hl + 0.5) / bs.length * 100, right = hl >= bs.length - 2;
+  const b = bs[hl], x = (hl + 0.5) / bs.length * 100;
   const h = Math.min(100, b.total / top * 100);
-  const tip = `<div class="tip" style="${right ? `right:calc(${(100 - x).toFixed(2)}% + 36px)` : `left:calc(${x.toFixed(2)}% + 36px)`};top:${Math.min(40, Math.max(0, 100 - h)).toFixed(1)}%"><div class="tt">${esc(b.title)}</div>${series.map((s, j) => b.vals[j] ? `<div class="r"><i class="sq" style="background:${s.color}"></i><span>${esc(s.name)}</span><b>${rs(b.vals[j])}</b></div>` : '').join('') || '<div class="r"><span class="muted">No spending</span></div>'}${b.total ? `<div class="r tot"><span>Total</span><b>${rs(b.total)}</b></div>` : ''}</div>`;
+  const tip = `<div class="tip" data-x="${x.toFixed(3)}" style="left:0;visibility:hidden;top:${Math.min(40, Math.max(0, 100 - h)).toFixed(1)}%"><div class="tt">${esc(b.title)}</div>${series.map((s, j) => b.vals[j] ? `<div class="r"><i class="sq" style="background:${s.color}"></i><span>${esc(s.name)}</span><b>${rs(b.vals[j])}</b></div>` : '').join('') || '<div class="r"><span class="muted">No spending</span></div>'}${b.total ? `<div class="r tot"><span>Total</span><b>${rs(b.total)}</b></div>` : ''}</div>`;
   return { html: `${grid}<div class="cols">${cols}</div>${tip}`, series };
 }
-function drawChart() { const c = $('#chart'); if (c) c.innerHTML = chartHTML().html; }
+function drawChart() { const c = $('#chart'); if (c) { c.innerHTML = chartHTML().html; placeTip(); } }
+function placeTip() {
+  const c = $('#chart'), t = c && c.querySelector('.tip'); if (!t) return;
+  const W = c.clientWidth, tw = t.offsetWidth, cx = W * (+t.dataset.x) / 100, gap = 28;
+  let left;
+  if (cx + gap + tw <= W) left = cx + gap;
+  else if (cx - gap - tw >= 0) left = cx - gap - tw;
+  else { left = Math.max(0, Math.min(W - tw, cx - tw / 2)); t.style.top = '0'; }
+  t.style.left = left + 'px'; t.style.visibility = 'visible';
+}
+window.addEventListener('resize', () => placeTip());
 function tipInsight() {
   let best = null;
   for (const it of D.items) {
@@ -829,7 +867,7 @@ function renderOverview(m) {
     const ls = X.linesByBill.get(b.id) || []; const main = ls.slice().sort((x, y) => y.amount - x.amount)[0]; const c = catOf(main?.category_id);
     const title = shopName(b) || main?.name || 'Expense';
     const [y, mm, dd] = b.bill_date.split('-').map(Number);
-    return `<div class="tx" data-act="openbill" data-id="${b.id}" style="--c:${c.color}"><span class="tile">${esc(c.icon || '•')}</span><div class="tm"><b>${esc(title)}</b><span>${dd} ${MON[mm - 1].slice(0, 3)} ${y}${D.members.length > 1 ? ' · ' + esc(memberName(b.created_by)) : ''}</span></div><div class="ta"><b>−${rs(b.total, true).replace('−', '')}</b><span>${esc(ls.length > 1 ? ls.length + ' items' : c.name)}</span></div></div>`;
+    return `<div class="tx" data-act="viewbill" data-id="${b.id}" style="--c:${c.color}"><span class="tile">${esc(c.icon || '•')}</span><div class="tm"><b>${esc(title)}</b><span>${dd} ${MON[mm - 1].slice(0, 3)} ${y}${D.members.length > 1 ? ' · ' + esc(memberName(b.created_by)) : ''}</span></div><div class="ta"><b>−${rs(b.total, true).replace('−', '')}</b><span>${esc(ls.length > 1 ? ls.length + ' items' : c.name)}</span></div></div>`;
   };
   const code = (D.hh?.invite_code || '').toUpperCase();
   const blocks = [[0, 0, 0, 1], [0, 0, 1, 1], [0, 2, 1, 1], [3, 2, 1, 1]].map(r => r.map(v => v ? `<i style="--c:${['', 'var(--accent)', '#F2DC4B', '#F7A85A'][v]}"></i>` : '<span></span>').join('')).join('');
@@ -896,6 +934,7 @@ function renderOverview(m) {
         </div>
       </div>
     </div></div></div>`;
+  placeTip();
 }
 function daysSoFar(m) { const t = today(); if (m === t.slice(0, 7)) return +t.slice(8); return lastDay(m); }
 
@@ -926,10 +965,11 @@ function billRow(b, amt) {
   const title = shopName(b) || (ls.length === 1 ? ls[0].name : ls.length ? ls[0].name + ' and more' : 'Expense');
   const sub = ls.length > 1 || shopName(b) ? (ls.length === 1 ? esc(ls[0].name) : ls.length + ' items') : '';
   const main = ls.slice().sort((x, y) => y.amount - x.amount)[0], mc = catOf(main?.category_id);
-  return `<div class="bill" data-act="openbill" data-id="${b.id}" style="--c:${mc.color}"><span class="tile">${esc(mc.icon || '•')}</span>
-    <div class="bm"><div class="bt">${esc(title)}</div><div class="meta">${sub ? `<span>${sub}</span>` : ''}${cats.slice(0, 3).map(c => `<span class="tag">${esc((c.icon ? c.icon + ' ' : '') + c.name)}</span>`).join('')}${cats.length > 3 ? `<span>+${cats.length - 3}</span>` : ''}${b.photo_path ? `<span class="ph" title="Bill photo attached">${I.image}</span>` : ''}${b.note ? `<span>${esc(b.note.slice(0, 60))}</span>` : ''}</div></div>
+  const metaTxt = [sub, esc(cats.map(c => c.name).join(', ')), b.note ? esc(b.note.slice(0, 60)) : ''].filter(Boolean).join(' · ');
+  return `<div class="bill" data-act="viewbill" data-id="${b.id}" style="--c:${mc.color}"><span class="tile">${esc(mc.icon || '•')}</span>
+    <div class="bm"><div class="bt">${esc(title)}</div><div class="meta">${b.photo_path ? `<span class="ph" title="Bill photo attached">${I.image}</span>` : ''}<span class="mt">${metaTxt}</span></div></div>
     ${D.members.length > 1 ? `<span class="avatar sm" title="Added by ${esc(memberName(b.created_by))}">${esc(initials(memberName(b.created_by)))}</span>` : ''}
-    <span class="amt">${rs(amt, true)}</span></div>`;
+    <span class="amt">${rs(amt, true)}</span><button class="iconbtn ed" data-act="openbill" data-id="${b.id}" aria-label="Edit ${esc(title)}" title="Edit">${I.pencil}</button></div>`;
 }
 function downloadCsv() {
   const q = V.q.trim();
@@ -948,6 +988,25 @@ function downloadCsv() {
 /* ---------- bill editor ---------- */
 let E = null; // bill being edited
 const blankLine = (o = {}) => ({ name: '', alias: '', category_id: '', qty: 1, pack_size: '', pack_unit: '', amount: '', matched: false, ...o });
+const packOf = l => { const p = packText(l); return l.qty > 1 ? `${+l.qty} × ${p || 'pack'}` : p; };
+function viewBill(id) {
+  const b = X.bill.get(id); if (!b) return;
+  closeLayers(true);
+  const ls = X.linesByBill.get(id) || [];
+  const el = document.createElement('div'); el.className = 'sheet view'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Expense details');
+  const title = shopName(b) || 'Expense';
+  el.innerHTML = `<div class="shead"><h2>${esc(title)}</h2><button class="iconbtn" data-act="close" aria-label="Close">${I.close}</button></div>
+  <div class="sbody">
+    <div class="vsum"><div><div class="big" style="font-size:30px">${rs(b.total, true)}</div><div class="cs">${esc(dayLabel(b.bill_date))} · ${ls.length} item${ls.length === 1 ? '' : 's'}${D.members.length > 1 ? ' · added by ' + esc(memberName(b.created_by)) : ''}</div></div><span class="pill">${b.source === 'scan' ? 'Scanned' : 'Manual'}</span></div>
+    ${b.note ? `<p class="vnote">${esc(b.note)}</p>` : ''}
+    <div class="vlist">${ls.map(l => { const c = catOf(l.category_id), pk = packOf(l);
+      return `<div class="vrow" style="--c:${c.color}"><span class="tile">${esc(c.icon || '•')}</span><div class="vm"><b>${esc(l.name)}</b><span>${[pk, c.name].filter(Boolean).map(esc).join(' · ')}</span></div><b class="va ${l.amount < 0 ? 'down' : ''}">${rs(l.amount, true)}</b></div>`; }).join('')}</div>
+    <div id="vphoto"></div>
+  </div>
+  <div class="sfoot"><span class="tot">Total<b>${rs(b.total, true)}</b></span><span class="grow"></span><button class="btn ghost" data-act="close">Close</button><button class="btn" data-act="openbill" data-id="${b.id}">${I.pencil} Edit</button></div>`;
+  $('#layer').appendChild(el); $('#scrim').classList.add('on');
+  if (b.photo_path) signedUrl(b.photo_path).then(u => { const p = $('#vphoto'); if (p && u) p.innerHTML = `<div class="photo">${/\.pdf$/.test(b.photo_path) ? '' : `<img src="${esc(u)}" alt="Bill photo">`}<div class="grow"><b>Bill ${/\.pdf$/.test(b.photo_path) ? 'PDF' : 'photo'}</b><div><a href="${esc(u)}" target="_blank" rel="noopener">Open full size</a></div></div></div>`; });
+}
 function openBill(id, preset) {
   const b = id && X.bill.get(id);
   if (b) {
@@ -1119,11 +1178,11 @@ function renderScan(m) {
       ${S && S.state === 'error' ? `<div class="banner bad" style="text-align:left;width:100%;max-width:560px"><span class="grow">${esc(S.error)}</span>${S.file ? '<button class="btn ghost sm" data-act="scanmanual">Enter by hand</button>' : ''}</div>` : ''}
     </div>`;
   const recent = D.bills.filter(b => b.source === 'scan').slice(0, 6);
-  m.innerHTML = headHTML('Scan a bill') + `<div class="body"><div class="wrap grid2">
-    <div class="stack">${card}</div>
+  m.innerHTML = headHTML('Scan a bill') + `<div class="body"><div class="wrap stack" style="max-width:820px">
+    ${card}
     <div class="stack">
       <div class="card"><h2>For a good read</h2><ul class="tips"><li>Lay the bill flat in good light, with the whole bill in the frame.</li><li>For long bills, fold or take two photos and save them as two expenses.</li><li>Online orders: screenshot the order summary or download the invoice PDF.</li><li>You always get to check and fix the items before anything is saved.</li></ul></div>
-      ${recent.length ? `<div class="card" style="padding:6px 0 0"><h2 style="padding:8px 16px 0">Recently scanned</h2>${recent.map(b => billRow(b, b.total)).join('')}</div>` : ''}
+      ${recent.length ? `<div class="card" style="padding:6px 0 6px"><h2 style="padding:12px 18px 0">Recently scanned</h2>${recent.map(b => billRow(b, b.total)).join('')}</div>` : ''}
     </div></div></div>`;
   const dz = $('#drop');
   if (dz) {
@@ -1214,12 +1273,15 @@ function renderItem(m) {
   const it = X.item.get(V.item), st = itemStats(it);
   if (!st) { V.item = null; return renderPrices(m); }
   const ul = unitLabel(st.unit);
-  m.innerHTML = headHTML(it.name, `<div class="hbar"><button class="btn ghost sm" data-act="items">${I.left.replace('width="18" height="18"', 'width="14" height="14"')} All items</button><button class="btn ghost sm" data-act="renameitem">Rename</button><button class="btn ghost sm" data-act="mergeitem">Same as another item...</button></div>`) + `<div class="body"><div class="wrap stack">
+  m.innerHTML = headHTML(it.name, `<div class="hbar"><button class="btn ghost sm" data-act="items">${I.left.replace('width="18" height="18"', 'width="14" height="14"')} All items</button><button class="btn ghost sm" data-act="renameitem">Rename</button><button class="btn ghost sm" data-act="mergeitem">Merge with…</button></div>`) + `<div class="body"><div class="wrap stack">
     ${st.rows.length > 1 ? `<div class="banner"><span class="grow"><b>${esc(st.best.shop)}</b> has the lowest latest price: ${rs(st.best.last.u.per, true)}${ul}. That is ${rs(st.rows[st.rows.length - 1].last.u.per - st.best.last.u.per, true)}${ul} less than ${esc(st.rows[st.rows.length - 1].shop)}.</span></div>` : `<div class="banner"><span class="grow">Bought only at ${esc(st.best.shop)} so far. Buy it somewhere else to compare.</span></div>`}
-    <div class="card"><h2>By shop <span class="sub">${st.unit === 'each' ? 'price per pack' : 'price per ' + ul.slice(1)}</span></h2><table class="cmp shopcmp"><tr><th>Shop</th><th>Latest</th><th>Lowest</th><th>Last bought</th><th>Times</th></tr>
-      ${st.rows.map((r, i) => `<tr><td>${esc(r.shop)} ${i === 0 && st.rows.length > 1 ? '<span class="pill good">Cheapest</span>' : ''}</td><td class="${i === 0 && st.rows.length > 1 ? 'best' : ''}">${rs(r.last.u.per, true)}<div class="muted" style="font-size:11.5px">${rs(r.last.l.amount, true)}${packText(r.last.l) ? ' for ' + (r.last.l.qty > 1 ? r.last.l.qty + ' × ' : '') + esc(packText(r.last.l)) : r.last.l.qty > 1 ? ' for ' + r.last.l.qty : ''}</div></td><td>${rs(r.low.u.per, true)}</td><td>${esc(dayLabel(r.last.b.bill_date))}</td><td>${r.n}</td></tr>`).join('')}</table></div>
-    <div class="card"><h2>Purchase history</h2><table class="cmp hist"><tr><th>Date</th><th>Shop</th><th>Pack</th><th>Paid</th><th>Price</th></tr>
-      ${st.all.map(x => `<tr data-act="openbill" data-id="${x.b.id}" style="cursor:pointer"><td>${esc(x.b.bill_date)}</td><td>${esc(shopName(x.b) || 'No shop')}</td><td>${x.l.qty > 1 ? x.l.qty + ' × ' : ''}${esc(packText(x.l) || '—')}</td><td>${rs(x.l.amount, true)}</td><td>${rs(x.u.per, true)}${unitLabel(x.u.unit)}</td></tr>`).join('')}</table>
+    <div class="card"><h2>By shop <span class="sub">${st.unit === 'each' ? 'price per pack' : 'price per ' + ul.slice(1)}</span></h2>
+      ${st.rows.map((r, i) => { const cheap = i === 0 && st.rows.length > 1, pk = packOf(r.last.l);
+        return `<div class="srow"><div class="s1"><b>${esc(r.shop)}</b>${cheap ? ' <span class="pill good">Cheapest</span>' : ''}<span>Last bought ${esc(dayLabel(r.last.b.bill_date))} · ${r.n} time${r.n === 1 ? '' : 's'}</span></div>
+        <div class="s2"><b class="${cheap ? 'best' : ''}">${rs(r.last.u.per, true)}${esc(ul)}</b><span>${rs(r.last.l.amount, true)}${pk ? ' for ' + esc(pk) : ''}</span>${r.low.u.per < r.last.u.per ? `<span>Lowest ${rs(r.low.u.per, true)}</span>` : ''}</div></div>`; }).join('')}
+    </div>
+    <div class="card"><h2>Purchase history</h2>
+      ${st.all.map(x => { const pk = packOf(x.l); return `<div class="srow click" data-act="viewbill" data-id="${x.b.id}"><div class="s1"><b>${esc(dayLabel(x.b.bill_date))}</b><span>${esc(shopName(x.b) || 'No shop')}${pk ? ' · ' + esc(pk) : ''}</span></div><div class="s2"><b>${rs(x.l.amount, true)}</b><span>${rs(x.u.per, true)}${esc(unitLabel(x.u.unit))}</span></div></div>`; }).join('')}
       ${it.aliases.length ? `<div class="muted" style="font-size:12px;margin-top:10px">Also matched on bills as: ${it.aliases.map(esc).join(', ')}</div>` : ''}</div>
   </div></div>`;
 }
@@ -1412,6 +1474,7 @@ document.addEventListener('click', e => {
   else if (a === 'gotoitem') { V.view = 'prices'; V.item = t.dataset.id; V.q = ''; render(); $('#main .body')?.scrollTo(0, 0); }
   else if (a === 'newbill') openBill(null);
   else if (a === 'openbill') openBill(t.dataset.id);
+  else if (a === 'viewbill') viewBill(t.dataset.id);
   else if (a === 'closebill' || a === 'close') { E = null; closeLayers(); }
   else if (a === 'addline') { syncBillFields(); E.lines.push(blankLine({ category_id: E.lines[E.lines.length - 1]?.category_id || '' })); redrawLines(); $('#lines .ln:last-child input')?.focus(); }
   else if (a === 'rmline') { syncBillFields(); E.lines.splice(+t.dataset.i, 1); if (!E.lines.length) E.lines.push(blankLine()); redrawLines(); }
@@ -1435,7 +1498,7 @@ document.addEventListener('click', e => {
   else if (a === 'hideinstall') { LOOK.hideInstall = true; saveLook(); renderMain(); }
   else if (a === 'themeflip') { LOOK.theme = isDark() ? 'light' : 'dark'; saveLook(); applyTheme(); renderRail(); }
 });
-$('#scrim').addEventListener('click', () => { if ($('#layer .sheet')) return; E = null; closeLayers(); });
+$('#scrim').addEventListener('click', () => { if ($('#layer .sheet:not(.view)')) return; E = null; closeLayers(); });
 document.addEventListener('input', e => {
   if (e.target.id === 'q') { V.q = e.target.value; if (V.view === 'overview' || V.view === 'scan') V.view = 'expenses'; if (V.view === 'prices') V.item = null; renderMain(); renderRail(); }
   else if (e.target.id === 'pq') { V.q = e.target.value; const pos = e.target.selectionStart; renderMain(); const p = $('#pq'); p.focus(); p.setSelectionRange(pos, pos); }
