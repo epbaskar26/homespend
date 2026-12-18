@@ -67,6 +67,20 @@ phone camera, and compare what the same item costs at different shops. Dashboard
    or make a new key (see Tudo's README for the `keytool` command). Keep the keystore; without it the next APK
    cannot update the installed app.
 
+### Bill scanning keys (fallbacks)
+
+Scanning tries each reader you have a key for, in this order, moving on when one is busy:
+
+| Variable | Where to get it | Reader |
+|---|---|---|
+| `GEMINI_API_KEY` | aistudio.google.com | Gemini Flash, retried once, then Gemini Flash-Lite |
+| `GROQ_API_KEY` | console.groq.com | Llama 4 Scout (open-weight), photos only |
+| `OPENROUTER_API_KEY` | openrouter.ai | Qwen2.5-VL 72B free (open-weight), photos only |
+| `ANTHROPIC_API_KEY` | console.anthropic.com | Claude Haiku |
+
+Optional model overrides: `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL`, `GROQ_MODEL`, `OPENROUTER_MODEL`, `ANTHROPIC_MODEL`.
+Redeploy after adding or changing a key.
+
 ## Adding your wife (or anyone else) to the household
 
 1. You sign in with your Tudo account, choose **Create household**.

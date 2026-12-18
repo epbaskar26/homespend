@@ -1,11 +1,14 @@
 // POST /api/scan: read a bill photo (or PDF invoice) and return its line items as JSON.
 // The AI key stays on the server (Vercel environment variables). Only signed-in members of a HomeSpend household can call it.
 //
-// Environment variables (Vercel > Project > Settings > Environment Variables):
-//   GEMINI_API_KEY      key from Google AI Studio (used first when set)
-//   GEMINI_MODEL        optional, default gemini-flash-latest
-//   ANTHROPIC_API_KEY   key from the Claude Console (used when GEMINI_API_KEY is not set)
-//   ANTHROPIC_MODEL     optional, default claude-haiku-5-5
+// Environment variables (Vercel > Project > Settings > Environment Variables). Set one or more keys;
+// the readers are tried in this order and the next one is used when one is busy or fails:
+//   GEMINI_API_KEY        Google AI Studio. Tries GEMINI_MODEL (default gemini-flash-latest), then
+//                         GEMINI_FALLBACK_MODEL (default gemini-flash-lite-latest)
+//   GROQ_API_KEY          console.groq.com. GROQ_MODEL, default meta-llama/llama-4-scout-17b-16e-instruct (open-weight)
+//   OPENROUTER_API_KEY    openrouter.ai. OPENROUTER_MODEL, default qwen/qwen2.5-vl-72b-instruct:free (open-weight)
+//   ANTHROPIC_API_KEY     Claude Console. ANTHROPIC_MODEL, default claude-haiku-5-5
+// Groq and OpenRouter read photos only; PDFs go to Gemini or Claude.
 //   SUPABASE_URL / SUPABASE_ANON_KEY  optional; otherwise read from homespend.config.json
 
 import { readFileSync } from 'node:fs';
@@ -61,19 +64,47 @@ Rules:
 Known items: ${items.length ? items.map(i => JSON.stringify(i)).join(', ') : '(none yet)'}`;
 }
 
-async function askGemini(mime, data, text) {
-  const model = process.env.GEMINI_MODEL || 'gemini-flash-latest';
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
-    body: JSON.stringify({
-      contents: [{ role: 'user', parts: [{ inline_data: { mime_type: mime, data } }, { text }] }],
-      generationConfig: { temperature: 0, responseMimeType: 'application/json' },
-    }),
-  });
+const TIMEOUT_MS = 22000;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+class Busy extends Error {}  // overloaded or rate-limited: worth trying again or elsewhere
+async function post(url, headers, body) {
+  const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(TIMEOUT_MS) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error('Gemini: ' + (j.error?.message || r.status));
+  if (!r.ok) {
+    const msg = j.error?.message || j.message || ('HTTP ' + r.status);
+    if (r.status === 429 || r.status >= 500 || /overload|high demand|unavailable|try again/i.test(msg)) throw new Busy(msg);
+    throw new Error(msg);
+  }
+  return j;
+}
+
+async function askGemini(mime, data, text, model) {
+  const j = await post(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+    { 'x-goog-api-key': process.env.GEMINI_API_KEY },
+    { contents: [{ role: 'user', parts: [{ inline_data: { mime_type: mime, data } }, { text }] }], generationConfig: { temperature: 0, responseMimeType: 'application/json' } });
   return (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
+}
+
+// Groq and OpenRouter both speak the OpenAI chat format.
+async function askOpenAICompat(url, key, model, mime, data, text, extra = {}) {
+  const j = await post(url, { authorization: 'Bearer ' + key }, {
+    model, temperature: 0, max_tokens: 6000, ...extra,
+    messages: [{ role: 'user', content: [{ type: 'text', text }, { type: 'image_url', image_url: { url: `data:${mime};base64,${data}` } }] }],
+  });
+  return j.choices?.[0]?.message?.content || '';
+}
+
+function readers(mime) {
+  const e = process.env, img = mime !== 'application/pdf', list = [];
+  if (e.GEMINI_API_KEY) {
+    const m1 = e.GEMINI_MODEL || 'gemini-flash-latest', m2 = e.GEMINI_FALLBACK_MODEL || 'gemini-flash-lite-latest';
+    list.push({ name: 'Gemini', retry: true, run: (t, d) => askGemini(mime, d, t, m1) });
+    if (m2 && m2 !== m1) list.push({ name: 'Gemini Lite', run: (t, d) => askGemini(mime, d, t, m2) });
+  }
+  if (e.GROQ_API_KEY && img) list.push({ name: 'Groq', run: (t, d) => askOpenAICompat('https://api.groq.com/openai/v1/chat/completions', e.GROQ_API_KEY, e.GROQ_MODEL || 'meta-llama/llama-4-scout-17b-16e-instruct', mime, d, t, { response_format: { type: 'json_object' } }) });
+  if (e.OPENROUTER_API_KEY && img) list.push({ name: 'OpenRouter', run: (t, d) => askOpenAICompat('https://openrouter.ai/api/v1/chat/completions', e.OPENROUTER_API_KEY, e.OPENROUTER_MODEL || 'qwen/qwen2.5-vl-72b-instruct:free', mime, d, t) });
+  if (e.ANTHROPIC_API_KEY) list.push({ name: 'Claude', run: (t, d) => askClaude(mime, d, t) });
+  return list;
 }
 
 async function askClaude(mime, data, text) {
@@ -81,13 +112,8 @@ async function askClaude(mime, data, text) {
   const media = mime === 'application/pdf'
     ? { type: 'document', source: { type: 'base64', media_type: mime, data } }
     : { type: 'image', source: { type: 'base64', media_type: mime, data } };
-  const r = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
-    body: JSON.stringify({ model, max_tokens: 8000, temperature: 0, messages: [{ role: 'user', content: [media, { type: 'text', text }] }] }),
-  });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error('Claude: ' + (j.error?.message || r.status));
+  const j = await post('https://api.anthropic.com/v1/messages', { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
+    { model, max_tokens: 8000, temperature: 0, messages: [{ role: 'user', content: [media, { type: 'text', text }] }] });
   return (j.content || []).map(b => b.text || '').join('');
 }
 
@@ -126,7 +152,8 @@ export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(204).end();
   if (req.method !== 'POST') return fail(res, 405, 'Use POST');
   if (!SB_URL || !SB_KEY) return fail(res, 503, 'Supabase is not configured on the server');
-  if (!process.env.GEMINI_API_KEY && !process.env.ANTHROPIC_API_KEY) return fail(res, 503, 'Bill scanning is not set up yet: add GEMINI_API_KEY or ANTHROPIC_API_KEY in Vercel');
+  const e = process.env;
+  if (!e.GEMINI_API_KEY && !e.GROQ_API_KEY && !e.OPENROUTER_API_KEY && !e.ANTHROPIC_API_KEY) return fail(res, 503, 'Bill scanning is not set up yet: add GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY or ANTHROPIC_API_KEY in Vercel');
 
   const token = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
   if (!token) return fail(res, 401, 'Sign in first');
@@ -142,11 +169,27 @@ export default async function handler(req, res) {
   if (!categories.length) categories.push('Others');
   const items = (Array.isArray(body.items) ? body.items : []).filter(c => typeof c === 'string').slice(0, 400).map(c => c.slice(0, 120));
 
-  try {
-    const text = prompt(categories, items);
-    const raw = process.env.GEMINI_API_KEY ? await askGemini(mime, data, text) : await askClaude(mime, data, text);
-    return res.status(200).json(clean(parseJson(raw), categories));
-  } catch (e) {
-    return fail(res, 502, 'Could not read the bill: ' + String(e.message || e).slice(0, 200));
+  const text = prompt(categories, items);
+  const list = readers(mime);
+  if (!list.length) return fail(res, 400, 'PDF invoices need a Gemini or Claude key. Take a screenshot of the invoice instead.');
+  const started = Date.now(), tried = [];
+  let allBusy = true;
+  for (const rd of list) {
+    for (let attempt = 0; attempt < (rd.retry ? 2 : 1); attempt++) {
+      if (Date.now() - started > 50000) break;  // stay inside Vercel's 60-second limit
+      try {
+        const out = clean(parseJson(await rd.run(text, data)), categories);
+        res.setHeader('x-scan-reader', rd.name);
+        return res.status(200).json(out);
+      } catch (err) {
+        tried.push(rd.name + ': ' + String(err.message || err).slice(0, 120));
+        if (!(err instanceof Busy) && err.name !== 'TimeoutError') allBusy = false;
+        if (err instanceof Busy && rd.retry && attempt === 0) { await sleep(1500); continue; }
+        break;  // a reply that wasn't valid JSON, or a hard error: move to the next reader
+      }
+    }
   }
+  return fail(res, 502, allBusy
+    ? 'All bill readers are busy right now. Try again in a minute, or enter it by hand.'
+    : 'Could not read the bill (' + tried.join(' | ').slice(0, 300) + ')');
 }
