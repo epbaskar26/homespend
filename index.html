@@ -315,6 +315,16 @@ body.mini .snav button.on:before{left:-12px}
 .vrow .vm span{display:block;font-size:12px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vrow .va{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 #vphoto .photo{margin-top:14px}
+.repbox{background:var(--soft);border-radius:14px;padding:4px 14px 8px;margin:6px 0 4px}
+.repgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.wkd{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 8px}
+.wkd button{height:34px;min-width:46px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-size:13px;font-weight:600;color:var(--ink2)}
+.wkd button.on{background:var(--accent);border-color:var(--accent);color:var(--accentInk)}
+.vrec{display:flex;align-items:center;gap:10px;background:var(--soft);border-radius:12px;padding:10px 12px;margin:8px 0 4px;font-size:13px}
+.vrec>svg{flex:none;color:var(--ink2)}
+.vrec .muted{font-size:12px}
+.rrow .vm span+span{margin-top:1px}
+.rrow .chk{flex:none}
 .srow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid var(--line)}
 .card h2+.srow{border-top:0}
 .srow.click{cursor:pointer;border-radius:8px}
@@ -507,6 +517,8 @@ body.gated #side,body.gated #topnav,body.gated #main{display:none!important}
   .hcards{margin-right:-16px}
   .sheet{inset:0;transform:none;width:auto;border-radius:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
   .mrow3{grid-template-columns:1fr 1fr}
+  .repgrid{grid-template-columns:1fr 1fr}
+  .repgrid .mf:first-child:nth-last-child(odd){grid-column:1/3}
   .mrow3 .mf:last-child{grid-column:1/3}
   .lhead{display:none}
   .ln{grid-template-columns:repeat(6,minmax(0,1fr));grid-template-areas:"nm nm nm nm nm x" "q pk pk am am am" "ct ct ct ct ct ct";gap:6px;padding:10px 0}
@@ -578,6 +590,7 @@ const I = {
   chev2: svg('<path d="m11 17-5-5 5-5M18 17l-5-5 5-5"/>', 18),
   plusBox: svg('<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 8v8M8 12h8"/>', 17),
   pencil: svg('<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>', 17),
+  repeat: svg('<path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/>'),
   more: svg('<circle cx="12" cy="5" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="12" cy="19" r="1.3"/>', 18),
 };
 
@@ -644,24 +657,31 @@ async function fetchAll(table, select, hid) {
 }
 async function loadAll() {
   const hid = D.hh.id;
-  const [members, cats, shops, items, bills, lines, hh] = await Promise.all([
+  const [members, cats, shops, items, bills, lines, hh, recurring] = await Promise.all([
     SB.client.from('hs_members').select('*').eq('household_id', hid).then(r => { if (r.error) throw r.error; return r.data; }),
     fetchAll('hs_categories', '*', hid),
     fetchAll('hs_shops', 'id,name', hid),
     fetchAll('hs_items', 'id,name,base_unit,aliases', hid),
-    fetchAll('hs_bills', 'id,shop_id,bill_date,total,note,photo_path,source,created_by,created_at', hid),
+    fetchAll('hs_bills', '*', hid),
     fetchAll('hs_lines', 'id,bill_id,item_id,name,category_id,qty,pack_size,pack_unit,amount,sort', hid),
     SB.client.from('hs_households').select('*').eq('id', hid).single().then(r => { if (r.error) throw r.error; return r.data; }),
+    fetchAll('hs_recurring', '*', hid).then(r => { D.recNeedsSetup = false; return r; }, () => { D.recNeedsSetup = true; return []; }),
   ]);
-  Object.assign(D, { members, cats, shops, items, bills, lines, hh });
+  Object.assign(D, { members, cats, shops, items, bills, lines, hh, recurring });
   for (const l of D.lines) { l.amount = +l.amount; l.qty = +l.qty; l.pack_size = l.pack_size == null ? null : +l.pack_size; }
   for (const b of D.bills) b.total = +b.total;
   for (const c of D.cats) c.budget = c.budget == null ? null : +c.budget;
   D.me = members.find(m => m.user_id === SB.user.id);
   indexData(); SB.lastLoad = Date.now();
 }
+async function runRecurring() {
+  if (!D.hh) return 0;
+  const { data, error } = await SB.client.rpc('hs_run_recurring', { hid: D.hh.id, upto: today() });
+  if (error) { if (/hs_run_recurring|function|schema cache/i.test(error.message || '')) D.recNeedsSetup = true; return 0; }
+  return data || 0;
+}
 async function refresh(quiet) {
-  try { await loadAll(); render(); if (!quiet) toast('Up to date'); }
+  try { await runRecurring(); await loadAll(); render(); if (!quiet) toast('Up to date'); }
   catch (e) { toast('Could not refresh: ' + errText(e)); }
 }
 const errText = e => (e && (e.message || e.error_description || e.error)) || String(e);
@@ -695,6 +715,7 @@ function renderRail() {
     <div class="sdiv"></div>
     <nav class="snav" aria-label="Manage">
       <button data-act="cats" title="Categories & budgets">${I.budget}<span>Categories & budgets</span></button>
+      <button data-act="recmgr" title="Recurring expenses">${I.repeat}<span>Recurring</span>${D.recurring?.filter(r => !r.paused).length ? `<em class="badge">${D.recurring.filter(r => !r.paused).length}</em>` : ''}</button>
       <button data-act="household" title="Household">${I.users}<span>Household</span></button>
       ${window.Capacitor || STANDALONE ? '' : `<button data-act="getapp" title="${appLabel}">${I.phone}<span>${appLabel}</span></button>`}
       <button data-act="settings" title="Settings">${I.gear}<span>Settings</span></button>
@@ -951,7 +972,7 @@ function renderExpenses(m) {
   const total = bills.reduce((s, b) => s + amt(b), 0);
   const catOpts = `<option value="">All categories</option>${D.cats.filter(c => !c.archived || V.cat === c.id).map(c => `<option value="${c.id}" ${V.cat === c.id ? 'selected' : ''}>${esc((c.icon ? c.icon + ' ' : '') + c.name)}</option>`).join('')}<option value="_none" ${V.cat === '_none' ? 'selected' : ''}>No category</option>`;
   const title = q ? `Results for “${q}”` : 'Expenses';
-  m.innerHTML = headHTML(title, `<div class="hbar">${q ? `<button class="btn ghost sm" data-act="clearq">Clear search</button>` : monthNav()}<select class="sel" id="catf" aria-label="Filter by category">${catOpts}</select><button class="btn ghost sm" data-act="csv" title="Download these expenses as a CSV file">${I.download} CSV</button></div>`) +
+  m.innerHTML = headHTML(title, `<div class="hbar">${q ? `<button class="btn ghost sm" data-act="clearq">Clear search</button>` : monthNav()}<select class="sel" id="catf" aria-label="Filter by category">${catOpts}</select><button class="btn ghost sm" data-act="recmgr">${I.repeat.replace('width="19" height="19"', 'width="15" height="15"')} Recurring</button><button class="btn ghost sm" data-act="csv" title="Download these expenses as a CSV file">${I.download} CSV</button></div>`) +
     `<div class="body"><div class="wrap stack">
     <div class="muted" style="font-size:12.5px">${bills.length} bill${bills.length === 1 ? '' : 's'}, ${rs(total, true)}${V.cat ? ' in ' + esc(V.cat === '_none' ? 'No category' : X.cat.get(V.cat)?.name || '') : ''}</div>
     ${bills.length ? [...days].map(([d, bs]) => `<div class="day"><h3>${esc(dayLabel(d))}<span>${d}</span><span class="amt">${rs(bs.reduce((s, b) => s + amt(b), 0), true)}</span></h3>${bs.map(b => billRow(b, amt(b))).join('')}</div>`).join('')
@@ -966,7 +987,7 @@ function billRow(b, amt) {
   const main = ls.slice().sort((x, y) => y.amount - x.amount)[0], mc = catOf(main?.category_id);
   const metaTxt = [sub, esc(cats.map(c => c.name).join(', ')), b.note ? esc(b.note.slice(0, 60)) : ''].filter(Boolean).join(' · ');
   return `<div class="bill" data-act="viewbill" data-id="${b.id}" style="--c:${mc.color}"><span class="tile">${esc(mc.icon || '•')}</span>
-    <div class="bm"><div class="bt">${esc(title)}</div><div class="meta">${b.photo_path ? `<span class="ph" title="Bill photo attached">${I.image}</span>` : ''}<span class="mt">${metaTxt}</span></div></div>
+    <div class="bm"><div class="bt">${esc(title)}</div><div class="meta">${b.recurring_id ? `<span class="ph" title="Recurring expense">${I.repeat.replace('width="19" height="19"', 'width="14" height="14"')}</span>` : ''}${b.photo_path ? `<span class="ph" title="Bill photo attached">${I.image}</span>` : ''}<span class="mt">${metaTxt}</span></div></div>
     ${D.members.length > 1 ? `<span class="avatar sm" title="Added by ${esc(memberName(b.created_by))}">${esc(initials(memberName(b.created_by)))}</span>` : ''}
     <span class="amt">${rs(amt, true)}</span><button class="iconbtn ed" data-act="openbill" data-id="${b.id}" aria-label="Edit ${esc(title)}" title="Edit">${I.pencil}</button></div>`;
 }
@@ -996,8 +1017,9 @@ function viewBill(id) {
   const title = shopName(b) || 'Expense';
   el.innerHTML = `<div class="shead"><h2>${esc(title)}</h2><button class="iconbtn" data-act="close" aria-label="Close">${I.close}</button></div>
   <div class="sbody">
-    <div class="vsum"><div><div class="big" style="font-size:30px">${rs(b.total, true)}</div><div class="cs">${esc(dayLabel(b.bill_date))} · ${ls.length} item${ls.length === 1 ? '' : 's'}${D.members.length > 1 ? ' · added by ' + esc(memberName(b.created_by)) : ''}</div></div><span class="pill">${b.source === 'scan' ? 'Scanned' : 'Manual'}</span></div>
+    <div class="vsum"><div><div class="big" style="font-size:30px">${rs(b.total, true)}</div><div class="cs">${esc(dayLabel(b.bill_date))} · ${ls.length} item${ls.length === 1 ? '' : 's'}${D.members.length > 1 ? ' · added by ' + esc(memberName(b.created_by)) : ''}</div></div><span class="pill">${b.source === 'scan' ? 'Scanned' : b.source === 'recurring' ? 'Recurring' : 'Manual'}</span></div>
     ${b.note ? `<p class="vnote">${esc(b.note)}</p>` : ''}
+    ${(() => { const r = b.recurring_id && D.recurring.find(x => x.id === b.recurring_id); return r ? `<div class="vrec">${I.repeat.replace('width="19" height="19"', 'width="16" height="16"')}<span class="grow"><b>${esc(r.title)}</b> · ${esc(schedText(r))}<br><span class="muted">Didn't happen on this day? Skip it and it won't be added again.</span></span><button class="btn ghost sm" data-act="skipday" data-id="${b.id}">Skip this day</button></div>` : ''; })()}
     <div class="vlist">${ls.map(l => { const c = catOf(l.category_id), pk = packOf(l);
       return `<div class="vrow" style="--c:${c.color}"><span class="tile">${esc(c.icon || '•')}</span><div class="vm"><b>${esc(l.name)}</b><span>${[pk, c.name].filter(Boolean).map(esc).join(' · ')}</span></div><b class="va ${l.amount < 0 ? 'down' : ''}">${rs(l.amount, true)}</b></div>`; }).join('')}</div>
     <div id="vphoto"></div>
@@ -1031,29 +1053,54 @@ function lineHTML(l, i) {
   </div>`;
 }
 function billTotal() { return E.lines.reduce((s, l) => s + (num(l.amount) || 0), 0); }
+const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const dowOf = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).getDay(); };
+const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+function repHTML() {
+  const R = E.rep, rec = E.mode === 'rec';
+  const opts = [['', 'Does not repeat'], ['daily', 'Every day'], ['weekly', 'Every week on…'], ['monthly', 'Every month on day…']].filter(o => !rec || o[0]);
+  return `<div class="repgrid">
+    ${rec ? `<label class="mf"><span>Name</span><input id="rtitle" value="${esc(R.title)}" placeholder="e.g. Daily milk, Rent, Newspaper" maxlength="80"></label>` : ''}
+    <label class="mf"><span>Repeat</span><select id="rfreq">${opts.map(([v, n]) => `<option value="${v}" ${R.freq === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+    ${R.freq === 'monthly' ? `<label class="mf"><span>Day of month</span><input id="rmday" type="number" inputmode="numeric" min="1" max="31" value="${esc(R.monthday)}"></label>` : ''}
+    ${R.freq ? `<label class="mf"><span>Until <span class="muted">(optional)</span></span><input id="rend" type="date" value="${esc(R.end || '')}"></label>` : ''}
+  </div>
+  ${R.freq === 'weekly' ? `<div class="wkd" role="group" aria-label="Days of the week">${WD.map((n, i) => `<button type="button" class="${R.weekdays.includes(i) ? 'on' : ''}" data-act="wd" data-d="${i}" aria-pressed="${R.weekdays.includes(i)}">${n}</button>`).join('')}</div>` : ''}
+  ${R.freq ? `<div class="muted" style="font-size:12px;margin:2px 0 4px">${R.freq === 'monthly' && +R.monthday > 28 ? 'In shorter months it is added on the last day. ' : ''}${rec ? 'Entries are added automatically each due day, up to today. Changes apply to future entries only.' : 'Saved as a recurring expense: it is added automatically on each due day. Manage it under Recurring.'}</div>` : ''}`;
+}
+function readRep() {
+  if (!E.rep) return;
+  const f = $('#rfreq'); if (f) E.rep.freq = f.value;
+  const md = $('#rmday'); if (md) E.rep.monthday = md.value;
+  const en = $('#rend'); if (en) E.rep.end = en.value;
+  const t = $('#rtitle'); if (t) E.rep.title = t.value;
+}
 function drawBill() {
   closeLayers(true);
   const el = document.createElement('div'); el.className = 'sheet'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', E.isNew ? 'New expense' : 'Edit expense');
   const warn = E.scanTotal != null && Math.abs(E.scanTotal - billTotal()) > 1 ? `<div class="banner warn" id="totwarn" style="margin-bottom:10px"><span class="grow">The items add up to ${rs(billTotal(), true)} but the bill says ${rs(E.scanTotal, true)}. Check for a missed line, discount or fee.</span></div>` : '';
-  el.innerHTML = `<div class="shead"><h2>${E.isNew ? (E.source === 'scan' ? 'Check scanned bill' : 'Add expense') : 'Edit expense'}</h2><button class="iconbtn" data-act="closebill" aria-label="Close">${I.close}</button></div>
+  const rec = E.mode === 'rec', showRep = rec || (E.isNew && E.source !== 'scan');
+  if (showRep && !E.rep) E.rep = { freq: '', weekdays: [dowOf(E.date)], monthday: +E.date.slice(8), end: '', title: '' };
+  el.innerHTML = `<div class="shead"><h2>${rec ? (E.isNew ? 'New recurring expense' : 'Edit recurring expense') : E.isNew ? (E.source === 'scan' ? 'Check scanned bill' : 'Add expense') : 'Edit expense'}</h2><button class="iconbtn" data-act="closebill" aria-label="Close">${I.close}</button></div>
   <div class="sbody">
     ${E.scanNote ? `<div class="banner" style="margin-bottom:10px"><span class="grow">${esc(E.scanNote)}</span></div>` : ''}
     ${E.source === 'scan' && E.isNew ? '<div class="muted" style="font-size:12.5px;margin-bottom:6px">Check each line against the bill, fix anything that was misread, then save.</div>' : ''}
     ${warn}
     <div class="mrow3">
-      <label class="mf"><span>Date</span><input type="date" id="bdate" value="${esc(E.date)}" max="${today()}"></label>
+      <label class="mf"><span>${rec ? 'Starts on' : 'Date'}</span><input type="date" id="bdate" value="${esc(E.date)}" ${rec ? '' : `max="${today()}"`}></label>
       <label class="mf"><span>Shop or payee</span><input id="bshop" list="dl-shops" value="${esc(E.shop)}" placeholder="e.g. Zepto, More, Landlord" autocomplete="off"></label>
       <label class="mf"><span>Note</span><input id="bnote" value="${esc(E.note)}" placeholder="Optional"></label>
     </div>
+    ${showRep ? `<div id="repbox" class="repbox">${repHTML()}</div>` : ''}
     <div class="lhead"><span>Item</span><span>Qty</span><span>Pack size</span><span>Category</span><span>Amount (₹)</span><span></span></div>
     <div id="lines">${E.lines.map(lineHTML).join('')}</div>
     <button class="addln" data-act="addline">${I.plus} Add item</button>
-    <div id="photobox">${photoBox()}</div>
+    ${rec ? '' : `<div id="photobox">${photoBox()}</div>`}
     <datalist id="dl-shops">${D.shops.map(s => `<option value="${esc(s.name)}">`).join('')}</datalist>
     <datalist id="dl-items">${D.items.map(s => `<option value="${esc(s.name)}">`).join('')}</datalist>
     <div class="merr" id="berr"></div>
   </div>
-  <div class="sfoot">${E.isNew ? '' : `<button class="danger" data-act="delbill">Delete</button>`}<span class="grow"></span><span class="tot">Total<b id="btot">${rs(billTotal(), true)}</b></span><button class="btn" data-act="savebill" id="bsave">Save</button></div>`;
+  <div class="sfoot">${E.isNew ? '' : `<button class="danger" data-act="${rec ? 'rdel' : 'delbill'}" data-id="${E.id}">Delete</button>`}<span class="grow"></span><span class="tot">Total<b id="btot">${rs(billTotal(), true)}</b></span><button class="btn" data-act="savebill" id="bsave">Save</button></div>`;
   $('#layer').appendChild(el); $('#scrim').classList.add('on');
   if (E.isNew && E.source !== 'scan') setTimeout(() => el.querySelector('#lines input[data-f="name"]')?.focus(), 50);
   if (E.photo_path && !E.photoUrl) signedUrl(E.photo_path).then(u => { if (E && u) { E.photoUrl = u; const pb = $('#photobox'); if (pb) pb.innerHTML = photoBox(); } });
@@ -1082,13 +1129,33 @@ function onBillInput(e) {
   const t = $('#btot'); if (t) t.textContent = rs(billTotal(), true);
   if (E.scanTotal != null) { const w = $('#totwarn'); if (w && Math.abs(E.scanTotal - billTotal()) <= 1) w.remove(); }
 }
-function syncBillFields() { E.date = $('#bdate').value; E.shop = $('#bshop').value; E.note = $('#bnote').value; document.querySelectorAll('#lines .ln').forEach(readLine); }
+function syncBillFields() { E.date = $('#bdate').value; E.shop = $('#bshop').value; E.note = $('#bnote').value; readRep(); document.querySelectorAll('#lines .ln').forEach(readLine); }
 function redrawLines() { $('#lines').innerHTML = E.lines.map(lineHTML).join(''); onBillInput({ target: document.body }); }
+function checkRep(err) {
+  const R = E.rep; if (!R || !R.freq) return true;
+  if (E.mode === 'rec' && !R.title.trim() && !E.shop.trim() && !(E.lines[0]?.name || '').trim()) { err('Give it a name.'); return false; }
+  if (R.freq === 'weekly' && !R.weekdays.length) { err('Pick at least one day of the week.'); return false; }
+  if (R.freq === 'monthly' && !(+R.monthday >= 1 && +R.monthday <= 31)) { err('Day of month must be 1 to 31.'); return false; }
+  if (R.end && R.end < E.date) { err('"Until" must be on or after the start date.'); return false; }
+  return true;
+}
+const linePayload = lines => lines.map(l => {
+  const ps = num(l.pack_size), pu = ps > 0 ? (l.pack_unit || null) : null;
+  return { name: l.name.trim() || 'Item', alias: l.alias || '', category_id: l.category_id, qty: num(l.qty) || 1, pack_size: pu ? ps : null, pack_unit: pu, amount: Math.round(num(l.amount) * 100) / 100 };
+});
+function recRow(lines, start) {
+  const R = E.rep;
+  return { household_id: D.hh.id, title: (R.title.trim() || E.shop.trim() || lines[0].name).slice(0, 80), shop: E.shop.trim() || null, note: E.note.trim() || null,
+    lines: lines.map(({ alias, ...l }) => l), freq: R.freq, weekdays: R.freq === 'weekly' ? R.weekdays.slice().sort() : [],
+    monthday: R.freq === 'monthly' ? +R.monthday : null, start_date: start, end_date: R.end || null, updated_at: new Date().toISOString() };
+}
 async function saveBill() {
   syncBillFields();
   const err = msg => { $('#berr').textContent = msg; };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(E.date)) return err('Choose a date.');
-  if (E.date > today()) return err('The date cannot be in the future.');
+  if (E.mode !== 'rec' && E.date > today()) return err('The date cannot be in the future.');
+  if (!checkRep(err)) return;
+  if ((E.mode === 'rec' || E.rep?.freq) && D.recNeedsSetup) return err('Recurring expenses need a one-time database update: run supabase/002_recurring.sql in Supabase (see README).');
   const lines = E.lines.filter(l => l.name.trim() || num(l.amount));
   if (!lines.length) return err('Add at least one item with an amount.');
   for (const [i, l] of lines.entries()) {
@@ -1098,6 +1165,7 @@ async function saveBill() {
     if (!(num(l.qty) > 0)) return err(`Quantity for ${l.name.trim() || 'item ' + (i + 1)} must be more than 0.`);
   }
   const btn = $('#bsave'); btn.disabled = true; btn.textContent = 'Saving...';
+  if (E.mode === 'rec') return saveRecurring(lines, btn, err);
   const hid = D.hh.id, id = E.id || crypto.randomUUID();
   const before = budgetSnapshot(E.date.slice(0, 7));
   try {
@@ -1109,22 +1177,113 @@ async function saveBill() {
       if (up.error) throw up.error;
       if (E.photo_path && E.photo_path !== photo_path) SB.client.storage.from('hs-bills').remove([E.photo_path]);
     }
-    const payload = { id, household_id: hid, bill_date: E.date, shop: E.shop.trim(), note: E.note.trim(), photo_path, source: E.source,
-      lines: lines.map(l => {
-        const ps = num(l.pack_size), pu = ps > 0 ? (l.pack_unit || null) : null;
-        return { name: l.name.trim() || 'Item', alias: l.alias || '', category_id: l.category_id, qty: num(l.qty) || 1, pack_size: pu ? ps : null, pack_unit: pu, amount: Math.round(num(l.amount) * 100) / 100 };
-      }) };
+    const payload = { id, household_id: hid, bill_date: E.date, shop: E.shop.trim(), note: E.note.trim(), photo_path, source: E.source, lines: linePayload(lines) };
     const { error } = await SB.client.rpc('hs_save_bill', { p: payload });
     if (error) throw error;
+    let made = '';
+    if (E.isNew && E.rep?.freq) {
+      // the expense just saved is the first entry of the new recurring expense
+      const { data: r, error: e1 } = await SB.client.from('hs_recurring').insert({ ...recRow(payload.lines, E.date), last_run: E.date, created_by: SB.user.id }).select().single();
+      if (e1) throw new Error('The expense was saved, but repeating could not be set up: ' + errText(e1));
+      await SB.client.from('hs_recurring_log').insert({ recurring_id: r.id, occ_date: E.date, household_id: hid, bill_id: id });
+      await SB.client.from('hs_bills').update({ recurring_id: r.id }).eq('id', id);
+      await runRecurring();
+      made = ` and set to repeat (${schedText(r).toLowerCase()})`;
+    }
     const wasNew = E.isNew; closeLayers();
     await loadAll();
     if (wasNew) V.month = payload.bill_date.slice(0, 7);
     render();
     const msg = budgetAlert(before, budgetSnapshot(payload.bill_date.slice(0, 7)));
-    toast(msg || (wasNew ? 'Expense saved' : 'Changes saved'));
+    toast(msg || (wasNew ? 'Expense saved' + made : 'Changes saved'));
   } catch (e) {
     btn.disabled = false; btn.textContent = 'Save'; err('Could not save: ' + errText(e));
   }
+}
+async function saveRecurring(lines, btn, err) {
+  try {
+    const row = recRow(linePayload(lines), E.date);
+    let res;
+    if (E.isNew) res = await SB.client.from('hs_recurring').insert({ ...row, created_by: SB.user.id }).select().single();
+    else res = await SB.client.from('hs_recurring').update(row).eq('id', E.id).select().single();
+    if (res.error) throw res.error;
+    const n = await runRecurring();
+    closeLayers(); await loadAll(); render(); recManager();
+    toast(`${res.data.title} saved${n ? ` · ${n} entr${n === 1 ? 'y' : 'ies'} added` : ''}`);
+  } catch (e) { btn.disabled = false; btn.textContent = 'Save'; err('Could not save: ' + errText(e)); }
+}
+function recDue(r, d) {
+  if (r.freq === 'daily') return true;
+  if (r.freq === 'weekly') return (r.weekdays || []).includes(dowOf(d));
+  const day = +d.slice(8), last = lastDay(d.slice(0, 7));
+  return day === Math.min(r.monthday || 1, last);
+}
+function schedText(r) {
+  if (r.freq === 'daily' || (r.freq === 'weekly' && (r.weekdays || []).length === 7)) return 'Every day';
+  if (r.freq === 'weekly') return 'Every ' + (r.weekdays || []).slice().sort().map(i => WD[i]).join(', ');
+  return `Every month on the ${ordinal(r.monthday || 1)}`;
+}
+function nextDue(r) {
+  if (r.paused) return null;
+  const t = today();
+  let d = [r.start_date, t, r.last_run ? shiftDay(r.last_run, 1) : r.start_date].sort().pop();
+  for (let i = 0; i < 400; i++, d = shiftDay(d, 1)) { if (r.end_date && d > r.end_date) return null; if (recDue(r, d)) return d; }
+  return null;
+}
+const recTotal = r => (r.lines || []).reduce((s, l) => s + (+l.amount || 0), 0);
+function recManager() {
+  closeLayers(true);
+  const el = document.createElement('div'); el.className = 'sheet view'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Recurring expenses');
+  const list = D.recurring.slice().sort((a, b) => a.paused - b.paused || a.title.localeCompare(b.title));
+  const monthly = list.filter(r => !r.paused && (!r.end_date || r.end_date >= today())).reduce((s, r) => s + recTotal(r) * (r.freq === 'daily' ? 30 : r.freq === 'weekly' ? (r.weekdays || []).length * 30 / 7 : 1), 0);
+  el.innerHTML = `<div class="shead"><h2>Recurring expenses</h2><button class="btn sm" data-act="rnew">${I.plus} New</button><button class="iconbtn" data-act="close" aria-label="Close">${I.close}</button></div>
+  <div class="sbody">
+    ${D.recNeedsSetup ? `<div class="banner warn" style="margin-bottom:12px"><span class="grow"><b>One-time setup needed.</b> In Supabase, open SQL Editor, paste <b>supabase/002_recurring.sql</b> from the repository and click Run. Then refresh HomeSpend.</span></div>` : ''}
+    ${list.length ? `<div class="muted" style="font-size:12.5px;margin-bottom:6px">About ${rs(monthly)} a month from ${list.filter(r => !r.paused).length} active recurring expense${list.filter(r => !r.paused).length === 1 ? '' : 's'}.</div>
+    <div class="vlist">${list.map(r => { const c = catOf(r.lines?.[0]?.category_id), nx = nextDue(r), ended = r.end_date && r.end_date < today();
+      return `<div class="vrow rrow" style="--c:${c.color}"><span class="tile">${esc(c.icon || '•')}</span>
+        <div class="vm"><b>${esc(r.title)}</b><span>${esc(schedText(r))} · ${rs(recTotal(r), true)}${r.shop ? ' · ' + esc(r.shop) : ''}</span><span>${r.paused ? 'Paused' : ended ? 'Ended ' + esc(dayLabel(r.end_date)) : nx ? 'Next: ' + esc(dayLabel(nx)) : 'No more entries'}</span></div>
+        <button class="chk" data-act="rpause" data-id="${r.id}" aria-pressed="${!r.paused}" title="${r.paused ? 'Resume' : 'Pause'}"><span class="sw${r.paused ? '' : ' on'}"></span></button>
+        <button class="iconbtn" data-act="redit" data-id="${r.id}" aria-label="Edit ${esc(r.title)}">${I.pencil}</button></div>`; }).join('')}</div>`
+    : `<div class="empty"><b>No recurring expenses yet</b>Daily milk, rent, the newspaper, a maid's salary, school van fees: set them up once and they are added on each due day.<br><button class="btn" data-act="rnew">${I.plus} New recurring expense</button></div>`}
+    <p class="muted" style="font-size:12px;margin-top:14px">Entries are added when anyone in the household opens HomeSpend, for every due day up to today. Pause one while you are away so those days are not added.</p>
+  </div>`;
+  $('#layer').appendChild(el); $('#scrim').classList.add('on');
+}
+function openRec(id) {
+  const r = id && D.recurring.find(x => x.id === id);
+  const t = today();
+  E = r ? { mode: 'rec', id: r.id, isNew: false, date: r.start_date, shop: r.shop || '', note: r.note || '', source: 'recurring',
+      lines: r.lines.map(l => blankLine({ name: l.name, category_id: l.category_id || '', qty: l.qty ?? 1, pack_size: l.pack_size ?? '', pack_unit: l.pack_unit || '', amount: l.amount })),
+      rep: { freq: r.freq, weekdays: (r.weekdays || []).slice(), monthday: r.monthday || +r.start_date.slice(8), end: r.end_date || '', title: r.title } }
+    : { mode: 'rec', id: null, isNew: true, date: t, shop: '', note: '', source: 'recurring', lines: [blankLine()],
+      rep: { freq: 'daily', weekdays: [dowOf(t)], monthday: +t.slice(8), end: '', title: '' } };
+  drawBill();
+}
+async function recPause(id) {
+  const r = D.recurring.find(x => x.id === id); if (!r) return;
+  const resume = r.paused, patch = { paused: !resume, updated_at: new Date().toISOString() };
+  if (resume) { const y = shiftDay(today(), -1); if (!r.last_run || r.last_run < y) patch.last_run = y; }  // don't add the days it was paused
+  const { error } = await SB.client.from('hs_recurring').update(patch).eq('id', id);
+  if (error) return toast(errText(error));
+  if (resume) await runRecurring();
+  await loadAll(); render(); recManager(); toast(`${r.title} ${resume ? 'resumed' : 'paused'}`);
+}
+function recDelete(id) {
+  const r = D.recurring.find(x => x.id === id); if (!r) return;
+  confirmModal(`Delete "${r.title}"?`, 'It stops being added. Entries already added stay in your expenses.', 'Delete', async () => {
+    const { error } = await SB.client.from('hs_recurring').delete().eq('id', id);
+    if (error) return toast(errText(error));
+    E = null; await loadAll(); render(); recManager(); toast(`${r.title} deleted`);
+  });
+}
+function skipDay(id) {
+  const b = X.bill.get(id); if (!b) return;
+  confirmModal('Skip this day?', `This day's entry (${rs(b.total, true)}) is removed and won't be added again. The recurring expense continues.`, 'Skip', async () => {
+    const { error } = await SB.client.from('hs_bills').delete().eq('id', id);
+    if (error) return toast(errText(error));
+    await loadAll(); render(); toast('Day skipped');
+  });
 }
 function budgetSnapshot(m) { const t = catTotals(m); return new Map(activeCats().filter(c => c.budget).map(c => [c.id, t.get(c.id) || 0])); }
 function budgetAlert(before, after) {
@@ -1407,7 +1566,7 @@ function settingsPop(anchor) {
   const draw = () => {
     const cur = LOOK.accent || '', f = LOOK.font || 'jakarta', th = LOOK.theme || 'auto';
     el.innerHTML = `<div class="acct"><b>${esc(D.me?.display_name || '')}</b>${esc(SB.user?.email || '')}</div>
-      <div class="mlabel">Household</div><button data-s="household">${esc(D.hh.name)}: members and invite code</button><button data-s="cats">Categories & budgets</button>
+      <div class="mlabel">Household</div><button data-s="household">${esc(D.hh.name)}: members and invite code</button><button data-s="cats">Categories & budgets</button><button data-s="recmgr">Recurring expenses</button>
       <div class="mlabel">Accent color</div><div class="swatches"><button data-acc="" class="${!cur ? 'on' : ''}" aria-label="Default accent" style="background:conic-gradient(#8BC34A 0 50%,#9BD45A 0)"></button>${ACCENTS.slice(1).map(c => `<button style="background:${c}" data-acc="${c}" class="${cur === c ? 'on' : ''}" aria-label="Accent ${c}"></button>`).join('')}<input type="color" id="acccustom" value="${cur || '#2740CB'}" aria-label="Pick any accent color" title="Pick any color" style="width:28px;height:28px;border:0;padding:0;background:none;cursor:pointer"></div>
       <div class="mlabel">Font</div>${[['jakarta', 'Plus Jakarta Sans'], ['inter', 'Inter'], ['onest', 'Onest'], ['system', 'System default']].map(([k, n]) => `<button data-font="${k}">${f === k ? '✓ ' : ''}${n}</button>`).join('')}
       <div class="mlabel">Theme</div>${[['auto', 'Match system'], ['light', 'Light'], ['dark', 'Dark']].map(([k, n]) => `<button data-th="${k}">${th === k ? '✓ ' : ''}${n}</button>`).join('')}
@@ -1427,6 +1586,7 @@ function settingsPop(anchor) {
       el.remove(); const k = b.dataset.s;
       if (k === 'household') return householdModal();
       if (k === 'cats') return catsModal();
+      if (k === 'recmgr') return recManager();
       if (k === 'refresh') return refresh();
       if (k === 'android') { location.href = 'download'; return; }
       if (k === 'install') return installHelp();
@@ -1474,6 +1634,13 @@ document.addEventListener('click', e => {
   else if (a === 'newbill') openBill(null);
   else if (a === 'openbill') openBill(t.dataset.id);
   else if (a === 'viewbill') viewBill(t.dataset.id);
+  else if (a === 'recmgr') recManager();
+  else if (a === 'rnew') openRec(null);
+  else if (a === 'redit') openRec(t.dataset.id);
+  else if (a === 'rpause') recPause(t.dataset.id);
+  else if (a === 'rdel') recDelete(t.dataset.id);
+  else if (a === 'skipday') skipDay(t.dataset.id);
+  else if (a === 'wd') { readRep(); const d = +t.dataset.d, w = E.rep.weekdays; const i = w.indexOf(d); if (i >= 0) w.splice(i, 1); else w.push(d); $('#repbox').innerHTML = repHTML(); }
   else if (a === 'closebill' || a === 'close') { E = null; closeLayers(); }
   else if (a === 'addline') { syncBillFields(); E.lines.push(blankLine({ category_id: E.lines[E.lines.length - 1]?.category_id || '' })); redrawLines(); $('#lines .ln:last-child input')?.focus(); }
   else if (a === 'rmline') { syncBillFields(); E.lines.splice(+t.dataset.i, 1); if (!E.lines.length) E.lines.push(blankLine()); redrawLines(); }
@@ -1506,6 +1673,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   if (e.target.id === 'catf') { V.cat = e.target.value; renderMain(); }
   else if (e.target.id === 'range') { V.range = e.target.value; V.hl = null; drawChart(); const lg = $('.legend'); if (lg) lg.innerHTML = chartHTML().series.map(s => `<span><i class="sq" style="background:${s.color}"></i>${esc(s.name)}</span>`).join(''); }
+  else if (e.target.id === 'rfreq') { readRep(); $('#repbox').innerHTML = repHTML(); }
   else if (e.target.closest('.sheet')) onBillInput(e);
   else if (e.target.id === 'fcam' || e.target.id === 'ffile') {
     const f = e.target.files[0]; const target = e.target.dataset.for; e.target.value = ''; if (!f) return;
@@ -1590,6 +1758,7 @@ async function afterSignIn() {
   if (error) throw error;
   if (!data.length) return gate('household');
   D.hh = { id: data[0].household_id };
+  await runRecurring();
   await loadAll();
   $('#gate').hidden = true; $('#gate').innerHTML = ''; document.body.classList.remove('gated');
   render();

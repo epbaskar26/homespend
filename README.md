@@ -20,6 +20,9 @@ phone camera, and compare what the same item costs at different shops. Dashboard
 - Each item on a bill has its own category, so one supermarket bill can split across Groceries, Cleaning and Baby care.
 - Default categories: Groceries, Vegetables & Fruits, Milk & Dairy, Baby care, Household & Cleaning, Utilities, Rent,
   Food delivery, Medical, Others. Add your own in Settings > Categories & budgets.
+- Recurring expenses (daily milk, rent, newspaper, salaries): set once under **Recurring**, or choose **Repeat** when adding an
+  expense. Entries are added for each due day up to today whenever someone opens the app. Skip a single day from that day's
+  entry; pause one while away so those days are not added.
 - Budget alerts: a banner on Overview, and a message when saving an expense pushes a category to 80% or over budget.
 - Items are matched across bills by name and by the spellings seen on earlier bills. If one product ends up as two
   items, open it under Prices and use "Same as another item" to combine them.
@@ -51,6 +54,7 @@ phone camera, and compare what the same item costs at different shops. Dashboard
 ## One-time setup
 
 1. **Database.** In the Tudo Supabase project: SQL Editor > New query > paste `supabase/schema.sql` > Run.
+   Then do the same with `supabase/002_recurring.sql` (recurring expenses). Both files are safe to run again.
 2. **Repository.** Push this folder to a new GitHub repository (for example `epbaskar26/homespend`).
 3. **Web app.** In Vercel: Add New > Project > import the repository. `vercel.json` sets the build; nothing to change.
 4. **Bill scanning key.** In Vercel > Project > Settings > Environment Variables, add one of:
