@@ -1395,7 +1395,11 @@ function recentItemNames() {
 }
 
 /* ---------- prices ---------- */
+// Taxes, fees, discounts and round-offs on a bill are not products, so they are never price-compared.
+const CHARGE_RE = /\b(gst|cgst|sgst|igst|utgst|tax(es)?|vat|cess|round(ed|ing)?[\s-]*off|rounding|delivery|handling|platform|convenience|surge|packing|packaging|service\s*charges?|restaurant\s*charges?|small\s*cart|late\s*night|rain\s*(fee|surge)|tips?|discount|coupon|savings|cashback|promo(tion)?|fees?|charges?)\b/i;
+const isCharge = name => CHARGE_RE.test(name || '');
 function itemStats(item) {
+  if (isCharge(item.name)) return null;
   const ls = D.lines.filter(l => l.item_id === item.id && l.amount > 0).map(l => ({ l, b: X.bill.get(l.bill_id), u: unitPrice(l) })).filter(x => x.b);
   if (!ls.length) return null;
   const units = new Map(); for (const x of ls) units.set(x.u.unit, (units.get(x.u.unit) || 0) + 1);
